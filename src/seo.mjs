@@ -20,14 +20,14 @@ export async function seoRoute(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(!['GET','HEAD'].includes(req.method))return null;
  if(path==='/sitemap.xml'){
-  const products=await all(env,'SELECT id FROM products WHERE active=1 ORDER BY id');
+  const products=await all(env,'SELECT p.id FROM products p WHERE p.active=1 AND EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0) ORDER BY p.id');
   const urls=[SITE+'/',...products.map(p=>productURL(p.id))];
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>`  <url><loc>${esc(u)}</loc></url>`).join('\n')+'\n</urlset>\n';
   return new Response(req.method==='HEAD'?null:xml,{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store'}});
  }
  if(!['/','/index.html'].includes(path)||!url.searchParams.has('produto'))return null;
  const productId=url.searchParams.get('produto');
- const p=productId&&productId.length<=80?await first(env,'SELECT id,name,category,price,image FROM products WHERE id=? AND active=1',productId):null;
+ const p=productId&&productId.length<=80?await first(env,'SELECT p.id,p.name,p.category,p.price,p.image FROM products p WHERE p.id=? AND p.active=1 AND EXISTS (SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.stock>0)',productId):null;
  // Fetch the actual storefront shell without the query or conditional headers.
  const asset=await env.ASSETS.fetch(new Request(new URL('/',url.origin),{method:'GET'}));
  if(!asset.ok)return asset;
